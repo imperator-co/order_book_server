@@ -73,14 +73,15 @@ impl EventSource {
         }
     }
 
-    /// Get streaming directory (for --stream-with-block-info mode)
+    /// Get the event source directory (for --batch-by-block mode). `dir` is
+    /// the node's data root (e.g. .../volumes/hl/data) - these are direct
+    /// children of it, not nested under an extra "hl/data/" prefix.
     #[must_use]
-    pub(crate) fn event_source_dir_streaming(self, dir: &Path) -> PathBuf {
-        // Uses *_streaming directories (HFT mode with --stream-with-block-info)
+    pub(crate) fn event_source_dir(self, dir: &Path) -> PathBuf {
         match self {
-            Self::Fills => dir.join("node_fills_streaming"),
-            Self::OrderStatuses => dir.join("node_order_statuses_streaming"),
-            Self::OrderDiffs => dir.join("node_raw_book_diffs_streaming"),
+            Self::Fills => dir.join("node_fills_by_block"),
+            Self::OrderStatuses => dir.join("node_order_statuses_by_block"),
+            Self::OrderDiffs => dir.join("node_raw_book_diffs_by_block"),
         }
     }
 }
@@ -222,11 +223,11 @@ mod tests {
     // ==================== EventSource Tests ====================
 
     #[test]
-    fn test_event_source_streaming_dirs() {
+    fn test_event_source_dirs() {
         let dir = std::path::Path::new("/data");
-        assert_eq!(EventSource::Fills.event_source_dir_streaming(dir), PathBuf::from("/data/node_fills_streaming"));
-        assert_eq!(EventSource::OrderStatuses.event_source_dir_streaming(dir), PathBuf::from("/data/node_order_statuses_streaming"));
-        assert_eq!(EventSource::OrderDiffs.event_source_dir_streaming(dir), PathBuf::from("/data/node_raw_book_diffs_streaming"));
+        assert_eq!(EventSource::Fills.event_source_dir(dir), PathBuf::from("/data/node_fills_by_block"));
+        assert_eq!(EventSource::OrderStatuses.event_source_dir(dir), PathBuf::from("/data/node_order_statuses_by_block"));
+        assert_eq!(EventSource::OrderDiffs.event_source_dir(dir), PathBuf::from("/data/node_raw_book_diffs_by_block"));
     }
 
     // ==================== NodeDataOrderDiff Tests ====================

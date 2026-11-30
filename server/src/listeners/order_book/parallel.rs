@@ -34,8 +34,8 @@ pub(crate) enum FileEvent {
     Desync(EventSource),
 }
 
-/// Cheap block-height extraction without a full JSON parse: streaming lines
-/// embed `"block_number":N` in their fixed header (after the two timestamps,
+/// Cheap block-height extraction without a full JSON parse: each line
+/// embeds `"block_number":N` in its fixed header (after the two timestamps,
 /// well before the events array). Returns None when the field can't be found -
 /// callers treat that conservatively (keep the line / stop walking).
 fn extract_block_number(line: &str) -> Option<u64> {
@@ -57,7 +57,7 @@ fn first_block_number(path: &std::path::Path) -> Option<u64> {
     extract_block_number(&String::from_utf8_lossy(&buf[..n]))
 }
 
-/// Hard cap on a single un-terminated JSON line. The streaming files write
+/// Hard cap on a single un-terminated JSON line. The event source files write
 /// newline-delimited JSON; this bound is a safety net against a corrupt/partial
 /// flush from the node that would otherwise let `partial_line` grow without
 /// limit and OOM the host.
@@ -115,7 +115,7 @@ impl FileReader {
         std::mem::take(&mut self.desynced)
     }
 
-    /// Every streaming file, newest first: day directories (YYYYMMDD -
+    /// Every event source file, newest first: day directories (YYYYMMDD -
     /// lexicographic order is chronological) descending, files within a day by
     /// mtime descending. Only the two most recent days are considered - the
     /// backfill never needs to reach further back than the snapshot source's
@@ -252,7 +252,7 @@ impl FileReader {
         true
     }
 
-    /// Find the latest file in the streaming directory tree
+    /// Find the latest file in the event source directory tree
     /// Scans hourly/YYYYMMDD/HH structure and returns the most recently modified file
     fn find_latest_file(&self) -> Option<PathBuf> {
         let hourly_dir = self.base_dir.join("hourly");
@@ -696,7 +696,7 @@ pub(super) fn spawn_file_watcher(
 }
 
 /// Start all 3 file watcher threads, returns receiver for events
-/// Uses *_streaming directories (for --stream-with-block-info mode)
+/// Uses *_by_block directories (for --batch-by-block mode)
 /// `backfill_min_height` is the startup backfill floor (the node's persisted
 /// height at boot); 0 disables the backfill.
 ///
@@ -721,9 +721,10 @@ pub(crate) fn start_parallel_file_watchers(
     let last_fills = Arc::new(AtomicU64::new(0));
     let last_order_diffs = Arc::new(AtomicU64::new(0));
 
-    // HFT mode uses streaming directories (for --stream-with-block-info)
+    // Batch-by-block mode: node writes one line per finalized block into
+    // *_by_block directories.
     // Spawn watcher for OrderStatuses
-    let order_statuses_dir = EventSource::OrderStatuses.event_source_dir_streaming(&data_dir);
+    let order_statuses_dir = EventSource::OrderStatuses.event_source_dir(&data_dir);
     info!("OrderStatuses dir: {:?}", order_statuses_dir);
     handles.push(spawn_file_watcher(
         EventSource::OrderStatuses,
@@ -734,12 +735,12 @@ pub(crate) fn start_parallel_file_watchers(
     ));
 
     // Spawn watcher for Fills (no backfill: fills never mutate the book)
-    let fills_dir = EventSource::Fills.event_source_dir_streaming(&data_dir);
+    let fills_dir = EventSource::Fills.event_source_dir(&data_dir);
     info!("Fills dir: {:?}", fills_dir);
     handles.push(spawn_file_watcher(EventSource::Fills, fills_dir, tx.clone(), last_fills.clone(), 0));
 
     // Spawn watcher for OrderDiffs
-    let order_diffs_dir = EventSource::OrderDiffs.event_source_dir_streaming(&data_dir);
+    let order_diffs_dir = EventSource::OrderDiffs.event_source_dir(&data_dir);
     info!("OrderDiffs dir: {:?}", order_diffs_dir);
     handles.push(spawn_file_watcher(
         EventSource::OrderDiffs,

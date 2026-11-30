@@ -40,9 +40,9 @@ struct Args {
     #[arg(long, default_value = "1")]
     compression_level: u32,
 
-    /// Directory containing the node's real-time event dirs
-    /// (node_fills_streaming/, node_order_statuses_streaming/,
-    /// node_raw_book_diffs_streaming/), e.g. .../volumes/hl/data.
+    /// Directory containing the node's per-block event dirs
+    /// (node_fills_by_block/, node_order_statuses_by_block/,
+    /// node_raw_book_diffs_by_block/), e.g. .../volumes/hl/data.
     /// State files (abci_state.rmp, visor_abci_state.json) are auto-detected
     /// in the sibling hyperliquid_data/ dir, i.e. <data_dir>/../hyperliquid_data/.
     #[arg(long)]
